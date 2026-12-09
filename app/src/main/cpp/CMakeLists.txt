@@ -31,15 +31,10 @@ ExternalProject_Add(ep-libjpeg-turbo
         -DCMAKE_ASM_FLAGS=${CMAKE_ASM_FLAGS} # as per https://github.com/libjpeg-turbo/libjpeg-turbo/blob/main/BUILDING.md#building-libjpeg-turbo-for-android
         -DENABLE_SHARED=OFF
 )
-# set these variables so FindJPEG can find the library
+# set these variables so LibVNCServer's CMake can locate TurboJPEG
 ExternalProject_Get_property(ep-libjpeg-turbo INSTALL_DIR)
-set(JPEG_LIBRARY "${INSTALL_DIR}/lib/libturbojpeg.a" CACHE FILEPATH "")
-# LibVNC also does a test for libjpeg-turbo by looking at headers, in the configure phase these
-# are only available in its source dir.
-ExternalProject_Get_property(ep-libjpeg-turbo SOURCE_DIR)
-set(JPEG_INCLUDE_DIR ${SOURCE_DIR}/src CACHE PATH "")
-# But: there are also generated headers needed in the build phase.
-include_directories(${INSTALL_DIR}/include)
+set(TURBOJPEG_LIBRARY "${INSTALL_DIR}/lib/libturbojpeg.a" CACHE FILEPATH "")
+set(TURBOJPEG_INCLUDE_DIR "${INSTALL_DIR}/include" CACHE PATH "")
 
 # build LibVNCServer
 message("------LibVNCServer-----")
