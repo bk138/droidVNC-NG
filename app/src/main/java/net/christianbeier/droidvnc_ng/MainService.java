@@ -283,9 +283,9 @@ public class MainService extends Service {
     }
 
     @SuppressWarnings("BooleanMethodIsAlwaysInverted")
-    private native boolean vncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir);
-    private native boolean vncStopServer();
-    private native boolean vncIsActive();
+    public static native boolean vncStartServer(int width, int height, String listenInterface, int port, String desktopName, String password, String httpRootDir);
+    public static native boolean vncStopServer();
+    public static native boolean vncIsActive();
     private native String vncGetBoundIPv4();
     private native String vncGetBoundIPv6();
     private native boolean vncRebindInterface(String interfaceName, int port);
