@@ -112,6 +112,14 @@ like [MacroDroid](https://www.macrodroid.com/), [Automate](https://llamalab.com/
 
 See the [Intent Interface Docs](doc/Intent-Interface.md) for more details.
 
+### Headless Server on Rooted Devices
+
+On a rooted device the server can run without the MediaProjection and Accessibility consent
+flows: enable **Use Root** in the settings and the app starts its own server code through `su`,
+as a regular process started by `app_process`.
+
+See the [Root Server Docs](doc/root-daemon.md) for how it works and what it needs.
+
 ## Building
 
 * After cloning the repo, make sure you have the required git submodules set up via `git submodule update --init`.
