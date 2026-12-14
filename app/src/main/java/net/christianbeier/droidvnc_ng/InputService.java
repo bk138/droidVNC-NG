@@ -184,6 +184,18 @@ public class InputService extends AccessibilityService {
 	private static final String TAG = "InputService";
 
 	private static volatile InputService instance;
+
+	/**
+	 * When non-null, remote input is handed to this sink instead of being synthesized
+	 * through Accessibility or this app's input method. Set by the root daemon, see
+	 * {@link net.christianbeier.droidvnc_ng.root.RootDaemon}.
+	 */
+	private static volatile InputSink rootInputSink;
+
+	public static void setRootInputSink(InputSink sink) {
+		rootInputSink = sink;
+	}
+
 	/**
 	 * Scaling factor that's applied to incoming pointer events by dividing coordinates by
 	 * the given factor.
@@ -463,6 +475,11 @@ public class InputService extends AccessibilityService {
     @WorkerThread
 	@Keep
 	public static void onPointerEvent(int buttonMask, int x, int y, long client) {
+		InputSink sink = rootInputSink;
+		if (sink != null) {
+			sink.onPointerEvent(buttonMask, x, y, client);
+			return;
+		}
 
 		if(!isInputEnabled) {
 			return;
@@ -641,6 +658,11 @@ public class InputService extends AccessibilityService {
     @WorkerThread
 	@Keep
 	public static void onKeyEvent(int down, long keysym, long client) {
+		InputSink sink = rootInputSink;
+		if (sink != null) {
+			sink.onKeyEvent(down, keysym, client);
+			return;
+		}
 
 		if(!isInputEnabled) {
 			return;
@@ -1189,6 +1211,11 @@ public class InputService extends AccessibilityService {
     @WorkerThread
 	@Keep
 	public static void onCutText(String text, long client) {
+		InputSink sink = rootInputSink;
+		if (sink != null) {
+			sink.onCutText(text, client);
+			return;
+		}
 
 		if(!isInputEnabled) {
 			return;
