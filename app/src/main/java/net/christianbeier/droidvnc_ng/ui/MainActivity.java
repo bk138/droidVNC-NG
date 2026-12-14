@@ -87,6 +87,7 @@ import net.christianbeier.droidvnc_ng.Constants;
 import net.christianbeier.droidvnc_ng.Defaults;
 import net.christianbeier.droidvnc_ng.InputService;
 import net.christianbeier.droidvnc_ng.MainService;
+import net.christianbeier.droidvnc_ng.root.RootLauncher;
 import net.christianbeier.droidvnc_ng.R;
 import net.christianbeier.droidvnc_ng.capture.mediaprojection.MediaProjectionRequestActivity;
 import net.christianbeier.droidvnc_ng.capture.mediaprojection.MediaProjectionService;
@@ -118,6 +119,7 @@ public class MainActivity extends AppCompatActivity {
     private Button mButtonToggle;
     private TextView mAddress;
     private boolean mIsMainServiceRunning;
+    private boolean mIsRootServerRunning;
     private BroadcastReceiver mMainServiceBroadcastReceiver;
     private AlertDialog mOutgoingConnectionWaitDialog;
     private String mLastMainServiceRequestId;
@@ -151,6 +153,41 @@ public class MainActivity extends AppCompatActivity {
 
         mButtonToggle = findViewById(R.id.toggle);
         mButtonToggle.setOnClickListener(view -> {
+
+            /*
+                Root mode: the server is not run by MainService but as its own process which
+                this app starts through su. Neither a MediaProjection consent nor the
+                accessibility service is needed, so none of the start machinery below applies.
+             */
+            if (prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false)) {
+                final boolean wasRunning = mIsRootServerRunning;
+                mButtonToggle.setEnabled(false);
+                new Thread(() -> {
+                    final boolean success = wasRunning
+                            ? RootLauncher.stop(MainActivity.this)
+                            : RootLauncher.start(MainActivity.this);
+                    runOnUiThread(() -> {
+                        mButtonToggle.setEnabled(true);
+                        mButtonToggle.requestFocus();
+                        if (!success) {
+                            Toast.makeText(MainActivity.this, R.string.main_activity_use_root_failed, Toast.LENGTH_LONG).show();
+                            mIsRootServerRunning = RootLauncher.isServerListening(
+                                    prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort()));
+                            if (!mIsRootServerRunning) {
+                                onServerStopped();
+                            }
+                            return;
+                        }
+                        mIsRootServerRunning = !wasRunning;
+                        if (mIsRootServerRunning) {
+                            onServerStarted();
+                        } else {
+                            onServerStopped();
+                        }
+                    });
+                }, "root-server-toggle").start();
+                return;
+            }
 
             Intent intent = new Intent(MainActivity.this, MainService.class);
             intent.putExtra(MainService.EXTRA_INTERFACE, prefs.getString(Constants.PREFS_KEY_SETTINGS_INTERFACE, ""));
@@ -560,6 +597,48 @@ public class MainActivity extends AppCompatActivity {
             updatePermissionsDisplay();
         });
 
+        final SwitchMaterial useRoot = findViewById(R.id.settings_use_root);
+        useRoot.setChecked(prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false));
+        useRoot.setOnCheckedChangeListener((compoundButton, b) -> {
+            SharedPreferences.Editor ed = prefs.edit();
+            ed.putBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, b);
+            ed.apply();
+            // the permission dashboard is irrelevant in root mode
+            updatePermissionsDisplay();
+            if (mIsRootServerRunning) {
+                Toast.makeText(MainActivity.this, R.string.main_activity_use_root_restart_hint, Toast.LENGTH_LONG).show();
+            }
+            if (b) {
+                // ask for the grant right away, the user is here to answer the prompt
+                new Thread(() -> {
+                    final boolean granted = RootLauncher.isRootAvailable();
+                    runOnUiThread(() -> {
+                        if (granted) {
+                            Toast.makeText(MainActivity.this, R.string.main_activity_use_root_granted, Toast.LENGTH_SHORT).show();
+                        } else {
+                            useRoot.setChecked(false);
+                            Toast.makeText(MainActivity.this, R.string.main_activity_use_root_denied, Toast.LENGTH_LONG).show();
+                        }
+                    });
+                }, "root-probe").start();
+            }
+        });
+
+        // pick up a server that is still running from an earlier session - the probe opens a
+        // socket, so it must not run on the main thread
+        if (prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false)) {
+            final int runningPort = prefs.getInt(Constants.PREFS_KEY_SETTINGS_PORT, mDefaults.getPort());
+            new Thread(() -> {
+                if (!RootLauncher.isServerListening(runningPort)) {
+                    return;
+                }
+                runOnUiThread(() -> {
+                    mIsRootServerRunning = true;
+                    onServerStarted();
+                });
+            }, "root-state").start();
+        }
+
         if(Build.VERSION.SDK_INT >= 33) {
             // no use asking for permission on Android 13+, always denied.
             // users can always read/write Documents and Downloads tough.
@@ -874,6 +953,15 @@ public class MainActivity extends AppCompatActivity {
 
     private void updatePermissionsDisplay() {
 
+        final boolean useRoot = PreferenceManager.getDefaultSharedPreferences(this)
+                .getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false);
+        findViewById(R.id.permissions_table).setVisibility(useRoot ? View.GONE : View.VISIBLE);
+        findViewById(R.id.permissions_title).setVisibility(useRoot ? View.GONE : View.VISIBLE);
+        if (useRoot) {
+            // screen capture and input permissions are not needed when running as root
+            return;
+        }
+
         /*
             Update Input permission display.
          */
@@ -1128,6 +1216,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.settings_view_only).setEnabled(false);
         findViewById(R.id.settings_file_transfer).setEnabled(false);
         findViewById(R.id.settings_show_pointers).setEnabled(false);
+        findViewById(R.id.settings_use_root).setEnabled(false);
 
         startGettingClientList();
 
@@ -1157,6 +1246,7 @@ public class MainActivity extends AppCompatActivity {
         findViewById(R.id.settings_scaling).setEnabled(true);
         findViewById(R.id.settings_view_only).setEnabled(true);
         findViewById(R.id.settings_file_transfer).setEnabled(true);
+        findViewById(R.id.settings_use_root).setEnabled(true);
         if(!((SwitchMaterial)findViewById(R.id.settings_view_only)).isChecked()) {
             // pointers depend on view-only being disabled
             findViewById(R.id.settings_show_pointers).setEnabled(true);
@@ -1171,6 +1261,12 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void startGettingClientList() {
+
+        if (PreferenceManager.getDefaultSharedPreferences(MainActivity.this)
+                .getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false)) {
+            // the root server lives in its own process, there is no in-process client list
+            return;
+        }
         stopGettingClientList();
 
         TableLayout connectionsTable = findViewById(R.id.connectionsTable);

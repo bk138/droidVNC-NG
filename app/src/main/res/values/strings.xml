@@ -10,6 +10,11 @@
     <string name="main_activity_settings_access_key">Intent API Access Key</string>
     <string name="main_activity_settings_start_on_boot">Start on Boot</string>
     <string name="main_activity_settings_start_on_boot_delay">Start Delay (s)</string>
+    <string name="main_activity_settings_use_root">Use Root</string>
+    <string name="main_activity_use_root_failed">Could not start the server as root. Check that this device is rooted and that the su request was granted.</string>
+    <string name="main_activity_use_root_restart_hint">Restart the server to apply.</string>
+    <string name="main_activity_use_root_granted">Root access granted.</string>
+    <string name="main_activity_use_root_denied">No root access, keeping the normal mode.</string>
     <string name="main_activity_settings_file_transfer">File Transfer</string>
     <string name="main_activity_settings_scaling">Scaling</string>
     <string name="main_activity_settings_view_only">View Only</string>

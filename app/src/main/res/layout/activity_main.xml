@@ -22,6 +22,36 @@
             android:layout_height="wrap_content"
             android:layout_marginBottom="1dp"
             android:padding="10dp">
+            <TableRow
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="2"
+                    android:layout_column="0"
+                    android:padding="10dp"
+                    android:hyphenationFrequency="full"
+                    android:text="@string/main_activity_settings_use_root" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_column="1"
+                    android:padding="10dp"
+                    android:text="@string/main_activity_colon" />
+
+                <com.google.android.material.switchmaterial.SwitchMaterial
+                    android:id="@+id/settings_use_root"
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_column="2"
+                    android:layout_weight="3"
+                    android:text="" />
+
+            </TableRow>
+
 
             <TableRow
                 android:layout_width="match_parent"
@@ -371,12 +401,14 @@
 
 
         <TextView
+            android:id="@+id/permissions_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:text="@string/main_activity_permissions_dashboard"
             android:textAppearance="@style/TextAppearance.AppCompat.Large" />
 
         <TableLayout
+            android:id="@+id/permissions_table"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginBottom="1dp"
