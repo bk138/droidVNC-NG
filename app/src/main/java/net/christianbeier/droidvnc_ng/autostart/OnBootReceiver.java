@@ -39,6 +39,7 @@ import net.christianbeier.droidvnc_ng.Constants;
 import net.christianbeier.droidvnc_ng.Defaults;
 import net.christianbeier.droidvnc_ng.InputService;
 import net.christianbeier.droidvnc_ng.MainService;
+import net.christianbeier.droidvnc_ng.root.RootLauncher;
 
 
 public class OnBootReceiver extends BroadcastReceiver {
@@ -50,6 +51,23 @@ public class OnBootReceiver extends BroadcastReceiver {
             final SharedPreferences prefs = PreferenceManager.getDefaultSharedPreferences(context);
             Defaults defaults = new Defaults(context);
             if (prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_START_ON_BOOT, defaults.getStartOnBoot())) {
+
+                if (prefs.getBoolean(Constants.PREFS_KEY_SETTINGS_USE_ROOT, false)) {
+                    // Root mode needs neither the accessibility service nor a screen capture
+                    // consent, so the headless server is just started through su. goAsync()
+                    // because aquiring the grant can take longer than a broadcast may.
+                    Log.i(TAG, "onReceive: starting the headless root server");
+                    final PendingResult pendingResult = goAsync();
+                    final Context appContext = context.getApplicationContext();
+                    new Thread(() -> {
+                        try {
+                            RootLauncher.start(appContext);
+                        } finally {
+                            pendingResult.finish();
+                        }
+                    }, "root-server-boot").start();
+                    return;
+                }
 
                 // autostart needs InputService on Android 11 and newer, both for the activity starts from MainService
                 // (could be reworked) but most importantly for fallback screen capture
